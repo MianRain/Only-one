@@ -1,7 +1,6 @@
 /* 发动态 —— 整页视图（覆盖 app.js 里的浮层版本） */
 function renderComposer(){
   app.innerHTML = '';
-
   app.appendChild(makeTabbar());
 
   const top = el('div','topbar');
@@ -16,35 +15,27 @@ function renderComposer(){
   const wrap = el('div','composer');
   wrap.style.padding = '16px';
   wrap.style.background = 'var(--card)';
-  wrap.style.minHeight = '60vh';
+  wrap.style.paddingBottom = '40px';
 
-  const lb1 = el('div','', '说点什么…');
-  lb1.style.fontSize = '13px'; lb1.style.color = 'var(--sub)'; lb1.style.margin = '4px 0 6px';
+  const lb1 = el('div','','说点什么…');
+  lb1.style.cssText = 'font-size:13px;color:var(--sub);margin:4px 0 6px';
   wrap.appendChild(lb1);
 
   const text = document.createElement('textarea');
   text.placeholder = '这一刻的想法…';
-  text.style.width = '100%';
-  text.style.minHeight = '120px';
-  text.style.border = '1px solid var(--border)';
-  text.style.borderRadius = '8px';
-  text.style.padding = '10px';
-  text.style.fontSize = '15px';
-  text.style.background = 'var(--soft)';
-  text.style.color = 'var(--text)';
-  text.style.resize = 'none';
+  text.style.cssText = 'width:100%;min-height:120px;border:1px solid var(--border);border-radius:8px;padding:10px;font-size:15px;background:var(--soft);color:var(--text);resize:none;';
   wrap.appendChild(text);
 
-  const lb2 = el('div','', '图片');
-  lb2.style.fontSize = '13px'; lb2.style.color = 'var(--sub)'; lb2.style.margin = '16px 0 6px';
+  const lb2 = el('div','','图片');
+  lb2.style.cssText = 'font-size:13px;color:var(--sub);margin:16px 0 6px';
   wrap.appendChild(lb2);
 
   const preview = el('div','preview');
-  preview.style.display = 'flex'; preview.style.flexWrap = 'wrap'; preview.style.gap = '6px';
+  preview.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
   wrap.appendChild(preview);
 
   const picked = [];
-  const imgUp = el('button','upbtn','从相册选择图片');
+  const imgUp = el('button','','从相册选择图片');
   imgUp.style.cssText = 'width:100%;margin-top:8px;padding:10px;background:var(--soft);color:var(--accent);border:1px dashed var(--border);border-radius:6px;font-size:14px;';
   imgUp.onclick = async function(){
     try{
@@ -58,8 +49,8 @@ function renderComposer(){
   };
   wrap.appendChild(imgUp);
 
-  const lb3 = el('div','', '视频 URL（可选）');
-  lb3.style.fontSize = '13px'; lb3.style.color = 'var(--sub)'; lb3.style.margin = '16px 0 6px';
+  const lb3 = el('div','','视频 URL（可选）');
+  lb3.style.cssText = 'font-size:13px;color:var(--sub);margin:16px 0 6px';
   wrap.appendChild(lb3);
 
   const vidIn = document.createElement('input');
@@ -68,8 +59,24 @@ function renderComposer(){
   vidIn.style.cssText = 'width:100%;padding:10px;border:1px solid var(--border);border-radius:6px;font-size:14px;background:var(--soft);color:var(--text);';
   wrap.appendChild(vidIn);
 
-  const row = el('div',''};
-  wrap.appendChild(row);
-
   app.appendChild(wrap);
+
+  okBtn.onclick = async function(){
+    const c = text.value.trim();
+    const vids = (vidIn.value || '').split(/[,，\n]/).map(function(s){ return s.trim(); }).filter(Boolean);
+    if (!c && !picked.length && !vids.length){ alert('内容不能为空'); return; }
+    okBtn.textContent = '发表中…';
+    try{
+      await ensureUser(ME_ID, ME_NICK);
+      const mm = await sb('moments','POST',{ user_id: ME_ID, content: c });
+      const mid = mm[0].id;
+      for (let i = 0; i < picked.length; i++){
+        await sb('moment_images','POST',{ moment_id: mid, image_url: picked[i], sort_order: i });
+      }
+      for (let i = 0; i < vids.length; i++){
+        await sb('moment_videos','POST',{ moment_id: mid, video_url: vids[i], sort_order: i });
+      }
+      await renderFeed();
+    }catch(e){ okBtn.textContent = '发表'; alert('发布失败: ' + e.message); }
+  };
 }
