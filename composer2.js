@@ -1,4 +1,13 @@
 /* 发动态 —— 整页视图（覆盖 app.js 里的浮层版本） */
+function readFileAsDataUrl(f){
+  return new Promise(function(res, rej){
+    const fr = new FileReader();
+    fr.onload = function(){ res(fr.result); };
+    fr.onerror = function(){ rej(new Error('读取图片失败')); };
+    fr.readAsDataURL(f);
+  });
+}
+
 function renderComposer(){
   app.innerHTML = '';
   app.appendChild(makeTabbar());
@@ -35,19 +44,35 @@ function renderComposer(){
   wrap.appendChild(preview);
 
   const picked = [];
-  const imgUp = el('button','','从相册选择图片');
-  imgUp.style.cssText = 'width:100%;margin-top:8px;padding:10px;background:var(--soft);color:var(--accent);border:1px dashed var(--border);border-radius:6px;font-size:14px;';
-  imgUp.onclick = async function(){
+
+  /* 用 label 包住原生 file input：点 label 由浏览器自己触发起选图，不靠脚本 .click() */
+  const pickLab = document.createElement('label');
+  pickLab.textContent = '从相册选择图片';
+  pickLab.style.cssText = 'display:block;text-align:center;width:100%;margin-top:8px;padding:10px;background:var(--soft);color:var(--accent);border:1px dashed var(--border);border-radius:6px;font-size:14px;';
+  const fileIn = document.createElement('input');
+  fileIn.type = 'file';
+  fileIn.accept = 'image/*';
+  fileIn.style.cssText = 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0;';
+  fileIn.onchange = async function(){
+    const f = fileIn.files && fileIn.files[0];
+    if (!f) return;
+    pickLab.textContent = '上传中…';
     try{
-      const url = await uploadImage(await resizeImage(await pickImage(), 512), 'posts');
+      const url = await uploadImage(await resizeImage(await readFileAsDataUrl(f), 512), 'posts');
       picked.push(url);
       const im = document.createElement('img');
       im.src = url;
       im.style.cssText = 'width:72px;height:72px;object-fit:cover;border-radius:6px;';
       preview.appendChild(im);
-    }catch(e){ alert('选择失败: ' + e.message); }
+      pickLab.textContent = '再选一张';
+    }catch(e){
+      alert('上传失败: ' + e.message);
+      pickLab.textContent = '从相册选择图片';
+    }
+    fileIn.value = '';
   };
-  wrap.appendChild(imgUp);
+  pickLab.appendChild(fileIn);
+  wrap.appendChild(pickLab);
 
   const lb3 = el('div','','视频 URL（可选）');
   lb3.style.cssText = 'font-size:13px;color:var(--sub);margin:16px 0 6px';
